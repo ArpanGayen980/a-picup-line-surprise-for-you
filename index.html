@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>For You</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --c-blush: #f4c2c2;
+            --c-peach: #ffcba4;
+            --c-cream: #fffdd0;
+            --c-pink: #fbc1cc;
+            --c-rose: #e6a8d7;
+            --c-lavender: #d8bfd8;
+            --c-warm-white: #faf9f6;
+            
+            --font-story: 'Cormorant Garamond', serif;
+            --font-ui: 'DM Sans', sans-serif;
+            --section-padding: clamp(1.5rem, 5vw, 4rem);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            overflow-x: hidden;
+            color: var(--c-warm-white);
+            font-family: var(--font-story);
+            position: relative;
+            background-color: #20132b;
+        }
+
+        img {
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        #ambient-background {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            height: 100svh;
+            z-index: -3;
+            transition: background 1.5s ease-in-out;
+            background: radial-gradient(circle at center, #422a4c 0%, #20132b 100%);
+        }
+
+        #particle-canvas {
+            position: fixed;
+            inset: 0;
+            z-index: -2;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.3;
+            animation: floatBlob 20s infinite alternate ease-in-out;
+            pointer-events: none;
+            transition: all 2s ease;
+            will-change: transform;
+        }
+
+        @keyframes floatBlob {
+            0% { transform: translate3d(0, 0, 0) scale(1); }
+            50% { transform: translate3d(8vw, 12vh, 0) scale(1.1); }
+            100% { transform: translate3d(-5vw, 8vh, 0) scale(0.9); }
+        }
+
+        #global-emoji-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 5;
+            perspective: 1000px;
+        }
+
+        .global-emoji {
+            position: absolute;
+            bottom: -15%;
+            font-size: 2rem;
+            opacity: 0;
+            filter: blur(var(--blur));
+            will-change: transform, opacity;
+            transform-style: preserve-3d;
+            animation: floatUp3D var(--duration) linear forwards;
+            text-shadow: 
+                -1px -1px 0 rgba(255,255,255,0.2),
+                1px 1px 1px rgba(0,0,0,0.1),
+                2px 2px 3px rgba(0,0,0,0.05);
+        }
+
+        @keyframes floatUp3D {
+            0% {
+                transform: translate3d(var(--startX), 0, var(--zDepth)) scale(var(--scale)) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+                opacity: 0;
+            }
+            15% { opacity: var(--maxOpacity); }
+            85% { opacity: var(--maxOpacity); }
+            100% {
+                transform: translate3d(var(--endX), -115vh, var(--zDepth)) scale(var(--scale)) rotateX(var(--rotX)) rotateY(var(--rotY)) rotateZ(var(--rotZ));
+                opacity: 0;
+            }
+        }
+
+        #story-container {
+            position: relative;
+            z-index: 10;
+        }
+
+        .story-section {
+            min-height: 100vh;
+            min-height: 100svh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(25px, 6vh, 50px);
+            padding: var(--section-padding);
+            position: relative;
+            width: 100%;
+            perspective: 1200px;
+        }
+
+        .story-text {
+            font-size: clamp(2.2rem, 7vw + 1rem, 5rem);
+            font-weight: 300;
+            text-align: center;
+            line-height: 1.2;
+            max-width: 900px;
+            margin: 0 auto;
+            opacity: 0;
+            transform: translate3d(0, 30px, 0) scale(0.95);
+            filter: blur(10px);
+            transition: opacity 1.2s cubic-bezier(0.25, 0.1, 0.25, 1) 0.1s,
+                        transform 1.2s cubic-bezier(0.25, 0.1, 0.25, 1) 0.1s,
+                        filter 1.2s ease 0.1s,
+                        text-shadow 1.2s ease 0.1s;
+            text-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            will-change: transform, opacity, filter;
+            z-index: 2;
+        }
+
+        .story-section.active .story-text {
+            opacity: 1;
+            transform: translate3d(0, 0, 0) scale(1);
+            filter: blur(0);
+        }
+        
+        #s1.active .story-text { text-shadow: 0 0 30px rgba(255, 255, 255, 0.3); }
+        #s2.active .story-text { color: var(--c-peach); text-shadow: 0 0 40px rgba(255, 203, 164, 0.4); }
+        #s3.active .story-text { color: var(--c-pink); text-shadow: 0 0 30px rgba(251, 193, 204, 0.4); }
+        #s4.active .story-text { color: var(--c-cream); text-shadow: 0 0 30px rgba(255, 253, 208, 0.4); }
+        #s5.active .story-text { color: var(--c-lavender); }
+        #s6.active .story-text { color: var(--c-blush); font-style: italic; }
+        #s7.active .story-text { color: var(--c-peach); font-size: clamp(3rem, 10vw, 6rem); font-weight: 500; }
+
+        .paper-wrapper {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 85%;
+            max-width: 280px;
+            z-index: 15;
+            perspective: 1000px;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .story-section.active .paper-wrapper {
+            animation: floatUpScreen 24s linear forwards;
+        }
+
+        @keyframes floatUpScreen {
+            0% { transform: translate(calc(-50% - 8vw), 60vh) rotate(15deg); opacity: 0; }
+            15% { transform: translate(calc(-50% + 5vw), 25vh) rotate(-5deg); opacity: 1; }
+            50% { transform: translate(calc(-50% - 4vw), -10vh) rotate(3deg); opacity: 1; }
+            85% { transform: translate(calc(-50% + 6vw), -45vh) rotate(-4deg); opacity: 1; }
+            100% { transform: translate(calc(-50% - 8vw), -80vh) rotate(15deg); opacity: 0; }
+        }
+
+        .paper-card {
+            background-color: #f4ecd8;
+            background-image: 
+                radial-gradient(circle at 100% 100%, rgba(171, 142, 102, 0.2) 0%, transparent 50%),
+                radial-gradient(circle at 0% 0%, rgba(171, 142, 102, 0.15) 0%, transparent 50%),
+                linear-gradient(135deg, #f9f4e8 0%, #eaddc5 100%);
+            color: #4a3320;
+            padding: clamp(1.2rem, 4vw, 1.8rem);
+            border-radius: 2px 8px 2px 8px;
+            box-shadow: 
+                0 25px 50px -12px rgba(0, 0, 0, 0.5),
+                inset 0 0 30px rgba(139, 69, 19, 0.08);
+            position: relative;
+            width: 100%;
+            text-align: center;
+            font-size: clamp(1rem, 3.5vw, 1.25rem);
+            font-family: var(--font-story);
+            font-style: italic;
+            font-weight: 600;
+            line-height: 1.5;
+            animation: floatVintagePaper 4s ease-in-out infinite;
+            transform-style: preserve-3d;
+        }
+        
+        .paper-card::after {
+            content: '';
+            position: absolute;
+            top: 0; right: 0;
+            width: 35px; height: 35px;
+            background: linear-gradient(225deg, #f9f4e8 0%, #eaddc5 45%, rgba(0,0,0,0.1) 50%, transparent 50%);
+            border-bottom-left-radius: 5px;
+            box-shadow: -2px 2px 5px rgba(0,0,0,0.1);
+            pointer-events: none;
+        }
+
+        @keyframes floatVintagePaper {
+            0%, 100% { transform: translateY(0px) rotate(0deg) rotateX(0deg); }
+            33% { transform: translateY(-10px) rotate(1.5deg) rotateX(3deg); }
+            66% { transform: translateY(-5px) rotate(-1deg) rotateX(-2deg); }
+        }
+
+        /* Page Scroll Hint (Appears on every section) */
+        .page-scroll-hint {
+            position: absolute;
+            bottom: max(24px, env(safe-area-inset-bottom, 20px));
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-family: var(--font-ui);
+            font-size: 0.8rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.7);
+            text-shadow: 0 2px 4px rgba(0,0,0,0.4);
+            animation: bounceHint 2s infinite ease-in-out;
+            z-index: 40;
+            pointer-events: none;
+        }
+
+        @keyframes bounceHint {
+            0%, 100% { transform: translate(-50%, 0); opacity: 0.4; }
+            50% { transform: translate(-50%, 8px); opacity: 0.9; }
+        }
+
+        #progress-indicator {
+            position: fixed;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            z-index: 50;
+            pointer-events: none;
+        }
+        
+        .progress-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            transition: all 0.4s ease;
+        }
+        .progress-dot.active {
+            height: 18px;
+            border-radius: 4px;
+            background: var(--c-peach);
+            box-shadow: 0 0 10px var(--c-peach);
+        }
+
+        .reveal-wrapper {
+            margin-top: 40px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 1s ease 4s;
+        }
+        
+        #s7.active .reveal-wrapper {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        #reveal-btn {
+            font-family: var(--font-ui);
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #4a3b32;
+            background: rgba(255, 203, 164, 0.9);
+            border: 1px solid rgba(255, 203, 164, 1);
+            padding-inline: 36px;
+            min-height: 52px;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1), 0 0 15px rgba(255, 182, 193, 0.3);
+            transition: all 0.3s ease;
+            touch-action: manipulation;
+            position: relative;
+            overflow: hidden;
+            animation: elegantPulse 3s infinite ease-in-out;
+            white-space: nowrap;
+        }
+
+        @keyframes elegantPulse {
+            0% { box-shadow: 0 4px 15px rgba(0,0,0,0.1), 0 0 15px rgba(255, 203, 164, 0.3); transform: scale(1); }
+            50% { box-shadow: 0 4px 15px rgba(0,0,0,0.1), 0 0 25px rgba(255, 203, 164, 0.6); transform: scale(1.03); }
+            100% { box-shadow: 0 4px 15px rgba(0,0,0,0.1), 0 0 15px rgba(255, 203, 164, 0.3); transform: scale(1); }
+        }
+
+        #reveal-btn:active { transform: scale(0.96); }
+
+        #reveal-overlay {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #fff;
+            transform: translate(-50%, -50%) scale(0);
+            z-index: 99;
+            pointer-events: none;
+            transition: transform 1.2s cubic-bezier(0.8, 0, 0.2, 1), opacity 1.5s ease;
+            box-shadow: 0 0 50px 20px rgba(255, 255, 255, 0.8);
+            opacity: 1;
+        }
+
+        #final-screen {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            height: 100svh;
+            z-index: 100;
+            background: radial-gradient(circle at 50% 50%, #fffdd0 0%, #ffe3d3 30%, #fbc1cc 70%, #d8bfd8 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            padding: var(--section-padding);
+            background-size: 200% 200%;
+            animation: breathingBackground 15s ease infinite alternate;
+        }
+
+        @keyframes breathingBackground {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        #final-screen.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .photo-frame {
+            background: var(--c-warm-white);
+            padding: clamp(10px, 3vw, 20px);
+            padding-bottom: clamp(40px, 8vw, 70px);
+            border-radius: 4px;
+            box-shadow: 0 25px 60px rgba(100, 50, 70, 0.4), 0 0 30px rgba(255, 255, 255, 0.5);
+            transform: scale(0.8) rotate(-5deg) translate3d(0, 30px, 0);
+            opacity: 0;
+            transition: opacity 1.2s ease, transform 1.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+            width: min(82vw, 360px);
+            aspect-ratio: 4/5;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            z-index: 105;
+        }
+
+        #final-screen.visible .photo-frame {
+            transform: scale(1) rotate(2deg) translate3d(0, 0, 0);
+            opacity: 1;
+            animation: floatPhoto 6s ease-in-out infinite 2s;
+        }
+
+        @keyframes floatPhoto {
+            0%, 100% { transform: scale(1) rotate(2deg) translate3d(0, 0, 0); }
+            50% { transform: scale(1) rotate(1.5deg) translate3d(0, -12px, 0); }
+        }
+
+        .photo-inner {
+            width: 100%;
+            height: 100%;
+            background: #eee;
+            overflow: hidden;
+            position: relative;
+            border-radius: 2px;
+        }
+
+        .photo-inner img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .photo-fallback {
+            position: absolute;
+            inset: 0;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, var(--c-blush), var(--c-peach));
+            color: #5a324a;
+            font-family: var(--font-story);
+            text-align: center;
+            padding: 20px;
+            font-size: clamp(1.2rem, 4vw, 1.8rem);
+        }
+
+        .final-text-container {
+            text-align: center;
+            margin-top: clamp(25px, 5vw, 40px);
+            z-index: 105;
+        }
+
+        .final-heading {
+            font-size: clamp(2.5rem, 8vw, 4.5rem);
+            font-weight: 500;
+            color: #5a324a;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.8);
+            opacity: 0;
+            transform: translate3d(0, 20px, 0);
+            transition: all 1s ease 1s;
+        }
+
+        .final-name {
+            font-family: var(--font-story);
+            font-size: clamp(3.5rem, 12vw, 6.5rem);
+            font-weight: 600;
+            font-style: italic;
+            background: linear-gradient(to right, #d9658b, #a64d79, #873e6b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            opacity: 0;
+            transform: translate3d(0, 20px, 0) scale(0.9);
+            transition: all 1.2s ease 1.5s;
+            filter: drop-shadow(0 0 15px rgba(255, 255, 255, 0.5));
+            margin-top: -10px;
+        }
+
+        #final-screen.visible .final-heading,
+        #final-screen.visible .final-name {
+            opacity: 1;
+            transform: translate3d(0, 0, 0) scale(1);
+        }
+
+        .burst-emoji {
+            position: absolute;
+            pointer-events: none;
+            font-size: clamp(20px, 4vw, 28px);
+            z-index: 110;
+            opacity: 0;
+            animation: burstOut var(--duration) cubic-bezier(0.1, 0.8, 0.2, 1) forwards;
+            will-change: transform, opacity;
+        }
+
+        @keyframes burstOut {
+            0% { transform: translate3d(0,0,0) scale(0.5); opacity: 0; }
+            15% { opacity: 1; }
+            80% { opacity: 1; }
+            100% { transform: translate3d(var(--dx), var(--dy), 0) scale(var(--s)) rotate(var(--rot)); opacity: 0; }
+        }
+
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            will-change: transform, opacity;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+            .paper-wrapper, .paper-card, .story-text { opacity: 1; transform: none; filter: none; }
+            .page-scroll-hint { display: none; }
+        }
+        
+        @media (max-width: 768px) {
+            #progress-indicator {
+                top: auto;
+                bottom: 25px;
+                right: 50%;
+                transform: translateX(50%);
+                flex-direction: row;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ambient-background"></div>
+    <div id="particle-canvas"></div>
+    <div id="global-emoji-layer"></div>
+
+    <div id="progress-indicator">
+        <div class="progress-dot active"></div>
+        <div class="progress-dot"></div>
+        <div class="progress-dot"></div>
+        <div class="progress-dot"></div>
+        <div class="progress-dot"></div>
+        <div class="progress-dot"></div>
+        <div class="progress-dot"></div>
+    </div>
+
+    <div id="story-container">
+        
+        <section class="story-section" id="s1" data-index="0">
+            <h1 class="story-text">I met a girl with</h1>
+            <div class="paper-wrapper">
+                <div class="paper-card">
+                    A website tumhare liye hai... dhire se scroll karna warna mobile toot jayega 😁
+                </div>
+            </div>
+            <div class="page-scroll-hint">
+                Scroll Down ↓
+            </div>
+        </section>
+
+        <section class="story-section" id="s2" data-index="1">
+            <h1 class="story-text">beautiful eyes,</h1>
+            <div class="paper-wrapper">
+                <div class="paper-card">
+                    Main maths mein itna accha nahi hoon, but tumhari value jitni tum deserve karti ho, utni main definitely calculate kar sakta hoon. 😌
+                </div>
+            </div>
+            <div class="page-scroll-hint">
+                Scroll Down ↓
+            </div>
+        </section>
+
+        <section class="story-section" id="s3" data-index="2">
+            <h1 class="story-text">beautiful smile ⌣̈,</h1>
+            <div class="paper-wrapper">
+                <div class="paper-card">
+                    Main electrician toh nahi hoon, but tumhara din definitely light up kar sakta hoon. ✨
+                </div>
+            </div>
+            <div class="page-scroll-hint">
+                Scroll Down ↓
+            </div>
+        </section>
+
+        <section class="story-section" id="s4" data-index="3">
+            <h1 class="story-text">beautiful behavior,</h1>
+            <div class="paper-wrapper">
+                <div class="paper-card">
+                    Ek pinch dogi? Tum itni cute ho ki mujhe lag raha hai main dream dekh raha hoon. 😳
+                </div>
+            </div>
+            <div class="page-scroll-hint">
+                Scroll Down ↓
+            </div>
+        </section>
+
+        <section class="story-section" id="s5" data-index="4">
+            <h1 class="story-text">And so many more<br>beautiful things.</h1>
+            <div class="paper-wrapper">
+                <div class="paper-card">
+                    Angels ko toh heaven mein hona chahiye... tum wahan se escape kaise kar gayi? 😇
+                </div>
+            </div>
+            <div class="page-scroll-hint">
+                Scroll Down ↓
+            </div>
+        </section>
+
+        <section class="story-section" id="s6" data-index="5">
+            <h1 class="story-text">Well, now you ask<br>who is that girl</h1>
+            <div class="paper-wrapper">
+                <div class="paper-card">
+                    Jo log kehte hain Disney duniya ki happiest place hai, unhone kabhi tumhare paas khade hokar dekha hi nahi. ✨
+                </div>
+            </div>
+            <div class="page-scroll-hint">
+                Scroll Down ↓
+            </div>
+        </section>
+
+        <section class="story-section" id="s7" data-index="6">
+            <h1 class="story-text">Of course,<br>it's YOU!</h1>
+            <div class="paper-wrapper">
+                <div class="paper-card">
+                    Agar beautiful hona crime hota, toh tum definitely guilty hoti. 😏
+                </div>
+            </div>
+            <div class="reveal-wrapper">
+                <button id="reveal-btn">Tap for a Surprise</button>
+            </div>
+        </section>
+        
+    </div>
+
+    <div id="reveal-overlay"></div>
+
+    <div id="final-screen">
+        <div class="photo-frame">
+            <div class="photo-inner">
+                <img id="reveal-photo" src="your-photo.jpg" alt="Ahana" 
+                     onerror="this.style.display='none'; document.getElementById('photo-fallback').style.display='flex';">
+                <div id="photo-fallback" class="photo-fallback">
+                    <span>Ek pyari si memory ✨</span>
+                </div>
+            </div>
+        </div>
+        <div class="final-text-container">
+            <h2 class="final-heading">It's YOU! ❤️</h2>
+            <h1 class="final-name" id="dynamic-name"></h1>
+        </div>
+    </div>
+
+    <script>
+        const CONFIG = {
+            girlName: "Ahana",
+            photo: "your-photo.jpg" 
+        };
+
+        let isMobile = false;
+        let isRevealed = false;
+        
+        const DOM = {
+            body: document.body,
+            ambientBg: document.getElementById('ambient-background'),
+            particleCanvas: document.getElementById('particle-canvas'),
+            emojiLayer: document.getElementById('global-emoji-layer'),
+            storyContainer: document.getElementById('story-container'),
+            sections: document.querySelectorAll('.story-section'),
+            dots: document.querySelectorAll('.progress-dot'),
+            revealBtn: document.getElementById('reveal-btn'),
+            revealOverlay: document.getElementById('reveal-overlay'),
+            finalScreen: document.getElementById('final-screen'),
+            dynamicName: document.getElementById('dynamic-name'),
+            revealPhoto: document.getElementById('reveal-photo')
+        };
+
+        const THEMES = [
+            'radial-gradient(circle at center, #422a4c 0%, #20132b 100%)', 
+            'radial-gradient(circle at center, #543144 0%, #2b1724 100%)', 
+            'radial-gradient(circle at center, #3a4254 0%, #171c2b 100%)', 
+            'radial-gradient(circle at center, #5c3444 0%, #301724 100%)', 
+            'radial-gradient(circle at center, #3d5a49 0%, #172d1f 100%)', 
+            'radial-gradient(circle at center, #553a2f 0%, #2d1d17 100%)', 
+            'radial-gradient(circle at center, #4d334d 0%, #221326 100%)'
+        ];
+
+        function initMobilePerformance() {
+            isMobile = window.innerWidth <= 768 || 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+        }
+
+        function initScrollBehavior() {
+            const options = {
+                root: null,
+                rootMargin: '-15% 0px -15% 0px', 
+                threshold: 0.5 
+            };
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        const index = parseInt(entry.target.getAttribute('data-index'));
+                        entry.target.classList.add('active');
+                        DOM.ambientBg.style.background = THEMES[index];
+                        
+                        DOM.dots.forEach((dot, i) => {
+                            dot.classList.toggle('active', i === index);
+                        });
+                    } else {
+                        entry.target.classList.remove('active');
+                    }
+                });
+            }, options);
+
+            DOM.sections.forEach(sec => observer.observe(sec));
+        }
+
+        function initGlobalEmojiSystem() {
+            const elegantEmojis = ['✨', '⭐', '🌟', '💫', '🌸', '🌷', '🦋', '🌙', '☀️', '🎀', '🫧', '🪽', '😊', '😌', '🌈'];
+            
+            function spawnEmoji() {
+                if (!DOM.emojiLayer) return;
+                
+                const currentCount = DOM.emojiLayer.childElementCount;
+                const maxAllowed = isMobile ? 6 : 12; 
+                
+                if (currentCount >= maxAllowed) return;
+
+                const el = document.createElement('div');
+                el.className = 'global-emoji';
+                el.innerText = elegantEmojis[Math.floor(Math.random() * elegantEmojis.length)];
+                
+                const startX = Math.random() * 90 + 5; 
+                const drift = (Math.random() - 0.5) * 20; 
+                const endX = startX + drift;
+                const duration = 8 + (Math.random() * 8); 
+                const scale = 0.6 + (Math.random() * 1.2); 
+                
+                let blur = 0, maxOpacity = 0.8, zDepth = 0;
+                
+                if (scale < 0.9) {
+                    blur = Math.random() * 3 + 2; 
+                    maxOpacity = 0.4;
+                    zDepth = -150;
+                } else if (scale > 1.4) {
+                    blur = 0; 
+                    maxOpacity = 1;
+                    zDepth = 150;
+                } else {
+                    blur = Math.random() * 1.5; 
+                    maxOpacity = 0.6;
+                    zDepth = 0;
+                }
+
+                const rotX = (Math.random() - 0.5) * 360;
+                const rotY = (Math.random() - 0.5) * 360;
+                const rotZ = (Math.random() - 0.5) * 180;
+
+                el.style.setProperty('--startX', `${startX}vw`);
+                el.style.setProperty('--endX', `${endX}vw`);
+                el.style.setProperty('--duration', `${duration}s`);
+                el.style.setProperty('--scale', scale);
+                el.style.setProperty('--blur', `${blur}px`);
+                el.style.setProperty('--maxOpacity', maxOpacity);
+                el.style.setProperty('--zDepth', `${zDepth}px`);
+                el.style.setProperty('--rotX', `${rotX}deg`);
+                el.style.setProperty('--rotY', `${rotY}deg`);
+                el.style.setProperty('--rotZ', `${rotZ}deg`);
+
+                DOM.emojiLayer.appendChild(el);
+                el.addEventListener('animationend', () => el.remove());
+            }
+
+            setInterval(spawnEmoji, isMobile ? 1500 : 800);
+            
+            for(let i=0; i< (isMobile ? 3 : 6); i++) {
+                setTimeout(spawnEmoji, i * 300);
+            }
+        }
+
+        function initBackgroundEffects() {
+            const blobColors = ['rgba(244, 194, 194, 0.15)', 'rgba(216, 191, 216, 0.12)', 'rgba(255, 203, 164, 0.1)'];
+            const numBlobs = isMobile ? 2 : 3;
+
+            for (let i = 0; i < numBlobs; i++) {
+                const blob = document.createElement('div');
+                blob.classList.add('blob');
+                const size = Math.random() * 30 + 40; 
+                blob.style.width = `${size}vw`;
+                blob.style.height = `${size}vw`;
+                blob.style.left = `${Math.random() * 100 - 20}vw`;
+                blob.style.top = `${Math.random() * 100 - 20}vh`;
+                blob.style.background = blobColors[i % blobColors.length];
+                blob.style.animationDelay = `${Math.random() * -20}s`; 
+                blob.style.animationDuration = `${Math.random() * 10 + 20}s`; 
+                DOM.particleCanvas.appendChild(blob);
+            }
+
+            const particleCount = isMobile ? 10 : 25;
+            for (let i = 0; i < particleCount; i++) {
+                const p = document.createElement('div');
+                p.classList.add('particle');
+                
+                const size = Math.random() * 3 + 1; 
+                let color = 'rgba(255, 255, 255, 0.2)';
+                if (Math.random() > 0.7) color = 'rgba(255, 203, 164, 0.3)';
+                
+                p.style.width = `${size}px`;
+                p.style.height = `${size}px`;
+                p.style.background = color;
+                p.style.left = `${Math.random() * 100}vw`;
+                p.style.top = `${Math.random() * 100}vh`;
+                
+                p.style.transition = `all ${Math.random() * 10 + 15}s linear`;
+                p.style.opacity = Math.random() * 0.4 + 0.1;
+                DOM.particleCanvas.appendChild(p);
+
+                const drift = () => {
+                    if (isRevealed) return;
+                    const newX = parseFloat(p.style.left) + (Math.random() * 10 - 5);
+                    let newY = parseFloat(p.style.top) - (Math.random() * 10 + 5);
+                    if (newY < -5) newY = 105; 
+                    p.style.left = `${newX}vw`;
+                    p.style.top = `${newY}vh`;
+                    setTimeout(drift, 10000 + Math.random() * 5000);
+                };
+                setTimeout(drift, 100);
+            }
+        }
+
+        function initReveal() {
+            DOM.dynamicName.innerText = CONFIG.girlName;
+            DOM.revealPhoto.src = CONFIG.photo;
+
+            DOM.revealBtn.addEventListener('click', () => {
+                if (isRevealed) return;
+                isRevealed = true;
+
+                DOM.body.style.overflow = 'hidden';
+                DOM.revealBtn.style.opacity = '0';
+                document.getElementById('progress-indicator').style.display = 'none';
+                
+                const rect = DOM.revealBtn.getBoundingClientRect();
+                const btnCenterX = rect.left + rect.width / 2;
+                const btnCenterY = rect.top + rect.height / 2;
+                
+                DOM.revealOverlay.style.left = `${btnCenterX}px`;
+                DOM.revealOverlay.style.top = `${btnCenterY}px`;
+                
+                setTimeout(() => {
+                    DOM.revealOverlay.style.transform = `translate(-50%, -50%) scale(250)`; 
+                }, 50);
+
+                setTimeout(() => {
+                    DOM.storyContainer.style.display = 'none'; 
+                    DOM.ambientBg.style.display = 'none';
+                    DOM.finalScreen.classList.add('visible');
+                    DOM.revealOverlay.style.opacity = '0';
+                    triggerCelebration();
+                }, 1300);
+            });
+        }
+
+        function triggerCelebration() {
+            const burstEmojis = ['✨', '⭐', '🌟', '💫', '🦋', '🎀', '🌸', '🫧'];
+            const count = isMobile ? 20 : 40; 
+            
+            for (let i = 0; i < count; i++) {
+                setTimeout(() => {
+                    const el = document.createElement('div');
+                    el.classList.add('burst-emoji');
+                    el.innerText = burstEmojis[Math.floor(Math.random() * burstEmojis.length)];
+                    
+                    el.style.left = `50vw`;
+                    el.style.top = `50vh`;
+                    
+                    const angle = Math.random() * Math.PI * 2;
+                    const distance = 100 + Math.random() * 300; 
+                    const dx = Math.cos(angle) * distance;
+                    const dy = (Math.sin(angle) * distance) + (Math.random() * 50); 
+                    
+                    const rot = (Math.random() - 0.5) * 720;
+                    const scale = 0.8 + Math.random() * 1.5;
+                    const duration = 2.5 + Math.random() * 2;
+                    
+                    el.style.setProperty('--dx', `${dx}px`);
+                    el.style.setProperty('--dy', `${dy}px`);
+                    el.style.setProperty('--rot', `${rot}deg`);
+                    el.style.setProperty('--s', `${scale}`);
+                    el.style.setProperty('--duration', `${duration}s`);
+                    
+                    DOM.finalScreen.appendChild(el);
+                    
+                    setTimeout(() => el.remove(), duration * 1000);
+                }, i * 30); 
+            }
+        }
+
+        function init() {
+            initMobilePerformance();
+            initBackgroundEffects();
+            initGlobalEmojiSystem();
+            initScrollBehavior();
+            initReveal();
+            window.scrollTo(0, 0); 
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
